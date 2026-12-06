@@ -52,9 +52,9 @@ apt-get -s autoremove | grep -q '^0 upgraded, 0 newly installed, 0 to remove' ||
 dpkg-query -W -f='${Status}' linuxio 2>/dev/null | grep -q 'ok installed' && bad "the installer installed linuxio"
 make --version >/dev/null 2>&1 || bad "make does not run"
 ping -c1 -W2 127.0.0.1 >/dev/null 2>&1 || bad "ping does not run"
-# Ubuntu's minimal image, not its default one, which adds these.
-for p in ubuntu-server man-db vim tmux; do
-	dpkg-query -W -f='${Status}' $p 2>/dev/null | grep -q 'ok installed' && bad "$p is installed: this is not Ubuntu's minimal image"
+# Ubuntu's full server image, and the first boot's autoremove left what it adds.
+for p in man-db vim nano less tmux git htop rsync wget dosfstools parted logrotate cron iptables nftables ufw rsyslog jq strace tcpdump; do
+	dpkg-query -W -f='${Status}' $p 2>/dev/null | grep -q 'ok installed' || bad "$p is not installed: Ubuntu's full server image has it"
 done
 # The live system checked the ISO against its md5sum.txt, which build.sh rewrote without the NVIDIA packages.
 grep -q '"result": *"pass"' /var/log/installer/casper-md5check.json || bad "the ISO did not pass its own media check: $(tr -d '\n' </var/log/installer/casper-md5check.json | cut -c1-200)"

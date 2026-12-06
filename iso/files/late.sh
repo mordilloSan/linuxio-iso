@@ -74,8 +74,8 @@ in_target systemctl enable linuxio-drop-cloud-init.service
 # installed from it here and the network is not used.
 install -m 644 /cdrom/linuxio/linuxio.sources "$T/etc/apt/sources.list.d/linuxio.sources"
 
-# 12. make and ping: neither Ubuntu's minimal image nor the ISO's package pool
-# has them, so build.sh put their packages on the ISO. dpkg, not apt: nothing
+# 12. make: neither Ubuntu's server image nor the ISO's package pool has it,
+# so build.sh put its package on the ISO. dpkg, not apt: nothing
 # is fetched, and a dependency the image lacks fails the install here.
 mkdir "$T/tmp/linuxio-debs"
 cp /cdrom/linuxio/debs/*.deb "$T/tmp/linuxio-debs/"

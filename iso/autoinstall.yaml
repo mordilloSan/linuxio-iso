@@ -4,8 +4,10 @@
 autoinstall:
   version: 1
   interactive-sections: [keyboard, identity, ssh]
+  # Ubuntu's full server image, not its minimal one: an editor, less, man pages,
+  # mkfs.vfat, a firewall and the usual network tools are there with no network.
   source:
-    id: ubuntu-server-minimal
+    id: ubuntu-server
   # The ISO no longer carries the NVIDIA packages; never try to install them.
   drivers:
     install: false
