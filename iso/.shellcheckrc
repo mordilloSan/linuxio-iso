@@ -1,0 +1,2 @@
+# Follow the files a script sources, as make check does with -x, also in editors.
+external-sources=true

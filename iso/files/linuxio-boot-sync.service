@@ -1,0 +1,11 @@
+[Unit]
+Description=Match GRUB's boot partitions to the disks of the system mirror
+After=local-fs.target
+ConditionPathExists=/usr/lib/grub/grub-multi-install
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/linuxio-boot-sync
+
+[Install]
+WantedBy=multi-user.target
