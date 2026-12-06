@@ -35,6 +35,7 @@ as on any Ubuntu Server.
 | cloud-init | It makes your user on the first boot and is removed at the end of that boot |
 | Crash dumps (kdump) | They keep 512 MiB of memory back on a machine with 4 to 32 GiB |
 | NVIDIA's driver packages | Taken off the ISO; a card runs on the open `nouveau` driver until you install NVIDIA's |
+| Ubuntu's news at login and in apt's output | Each is fetched from Ubuntu's servers, the first with the kernel version and CPU model |
 | ModemManager, and the helpers for phones, laptops, cloud images and LXD guests | No use on this kind of server |
 
 ## What happens to a disk afterwards

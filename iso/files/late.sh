@@ -60,6 +60,11 @@ in_target apt-get purge -y snapd lxd-installer
 in_target apt-get purge -y usbmuxd upower firmware-sof-signed os-prober xauth
 # Nor what serves mobile modems, cloud images and LXD guests.
 in_target apt-get purge -y modemmanager cloud-initramfs-copymods cloud-initramfs-dyn-netconf overlayroot lxd-agent-loader
+# Nor Ubuntu's news: motd-news-config is what makes the login message fetch it
+# twice a day, sending the kernel and CPU model, and apt fetches its own after
+# each update.
+in_target apt-get purge -y motd-news-config
+in_target pro config set apt_news=false
 printf 'Package: snapd\nPin: release a=*\nPin-Priority: -10\n' >"$T/etc/apt/preferences.d/linuxio-no-snapd.pref"
 
 # 9. apt runs the same check before it installs; added after the apt calls
