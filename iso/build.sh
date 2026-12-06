@@ -39,7 +39,7 @@ fi
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp -r "$here/files" "$stage/linuxio"
+cp -R "$here/files" "$stage/linuxio"
 rm -rf "$stage/linuxio/__pycache__"
 mkdir -p "$cache" "$stage/linuxio/debs"
 while read -r path sum; do
