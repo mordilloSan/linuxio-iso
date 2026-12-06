@@ -58,6 +58,8 @@ in_target systemctl enable linuxio-boot-sync.service
 in_target apt-get purge -y snapd lxd-installer
 # Nor what serves phones, laptops and other systems on the disks.
 in_target apt-get purge -y usbmuxd upower firmware-sof-signed os-prober xauth
+# Nor what serves mobile modems, cloud images and LXD guests.
+in_target apt-get purge -y modemmanager cloud-initramfs-copymods cloud-initramfs-dyn-netconf overlayroot lxd-agent-loader
 printf 'Package: snapd\nPin: release a=*\nPin-Priority: -10\n' >"$T/etc/apt/preferences.d/linuxio-no-snapd.pref"
 
 # 9. apt runs the same check before it installs; added after the apt calls

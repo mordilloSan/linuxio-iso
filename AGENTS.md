@@ -1,8 +1,7 @@
 # linuxio-iso Agent Instructions
 
 This repository builds an installer ISO: Ubuntu Server with the OS mirrored on
-every disk. It does not install LinuxIO. Read `docs/design.md` before changing anything; it
-says what the installed machine must do and why each setting is there.
+every disk. It does not install LinuxIO.
 
 ## Rules
 

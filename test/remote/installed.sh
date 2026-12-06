@@ -37,7 +37,7 @@ done
 
 dpkg-query -W -f='${Status}' snapd 2>/dev/null | grep -q 'ok installed' && bad "snapd is installed"
 apt-cache policy snapd | grep -q 'Candidate: (none)' || bad "apt would install snapd again"
-for p in cloud-init cloud-init-base cloud-guest-utils eatmydata usbmuxd upower firmware-sof-signed os-prober xauth; do
+for p in cloud-init cloud-init-base cloud-guest-utils eatmydata usbmuxd upower firmware-sof-signed os-prober xauth modemmanager cloud-initramfs-copymods cloud-initramfs-dyn-netconf overlayroot lxd-agent-loader; do
 	dpkg-query -W -f='${Status}' $p 2>/dev/null | grep -q 'ok installed' && bad "$p is installed"
 done
 for p in netplan.io fdisk gdisk ethtool netcat-openbsd software-properties-common curl iproute2 make iputils-ping; do
@@ -49,6 +49,9 @@ grep -q 'swap suggestion analysis' /var/log/installer/curtin-install.log || bad 
 dpkg-query -W -f='${Status}' kdump-tools 2>/dev/null | grep -q 'ok installed' && bad "kdump-tools is installed"
 apt-get -s autoremove | grep -q '^0 upgraded, 0 newly installed, 0 to remove' || bad "apt still has packages to autoremove"
 [ ! -e /etc/cloud ] && [ ! -e /var/lib/cloud ] || bad "cloud-init's first-boot data is still there"
+[ ! -e /snap ] && [ ! -e /var/snap ] && [ ! -e /var/lib/snapd ] || bad "snapd's directories are still there"
+units=$(systemctl list-unit-files --no-legend | grep -E '^(snapd|cloud-(init|config|final))' | awk '{print $1}' | tr '\n' ' ')
+[ -z "$units" ] || bad "units of snapd or cloud-init are still there: $units"
 dpkg-query -W -f='${Status}' linuxio 2>/dev/null | grep -q 'ok installed' && bad "the installer installed linuxio"
 make --version >/dev/null 2>&1 || bad "make does not run"
 ping -c1 -W2 127.0.0.1 >/dev/null 2>&1 || bad "ping does not run"

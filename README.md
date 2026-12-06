@@ -21,6 +21,22 @@ Every disk of at least 34 GiB gets the same three parts:
 
 The machine needs UEFI and at least two disks.
 
+## What is on the installed system
+
+Ubuntu's full server image, the one Ubuntu's own installer puts on by
+default: an editor, man pages, `git`, a firewall and the usual disk and
+network tools are there before the machine has a network. `make` is added.
+Security updates install themselves and swap is Ubuntu's usual swap file,
+as on any Ubuntu Server.
+
+| Not there | Why |
+|---|---|
+| snapd | No snaps. apt is told never to install it, so a package that needs it is refused |
+| cloud-init | It makes your user on the first boot and is removed at the end of that boot |
+| Crash dumps (kdump) | They keep 512 MiB of memory back on a machine with 4 to 32 GiB |
+| NVIDIA's driver packages | Taken off the ISO; a card runs on the open `nouveau` driver until you install NVIDIA's |
+| ModemManager, and the helpers for phones, laptops, cloud images and LXD guests | No use on this kind of server |
+
 ## What happens to a disk afterwards
 
 | You do this | The machine does this |
@@ -41,8 +57,9 @@ sudo apt install xorriso
 make iso
 ```
 
-The first run downloads Ubuntu's server ISO (3 GB) into `~/.cache/linuxio-iso`
-and checks it against the SHA-256 in `iso/ubuntu.env`. The result is
+The first run downloads Ubuntu's server ISO (3 GB) and the `make` package
+into `~/.cache/linuxio-iso` and checks each against its SHA-256 in
+`iso/ubuntu.env`. The result is
 `dist/linuxio-ubuntu-<version>-amd64.iso`. Write it to a USB stick with any
 ISO writer.
 
@@ -99,5 +116,6 @@ result.
 `make check` lints the shell scripts and `make test` runs the unit tests.
 `make test-vm` installs the ISO in a libvirt VM with four disks and pulls
 them in turn; read `AGENTS.md` before running it, since it needs about 60 GB
-of free disk space. What the installer does and why is in
-[docs/design.md](docs/design.md), with its known limits.
+of free disk space. What the installer does is in `iso/autoinstall.yaml`,
+`iso/files/layout.py` and `iso/files/late.sh`; the comments there say why
+each step is there.
