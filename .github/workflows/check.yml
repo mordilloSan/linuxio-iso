@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install shfmt
+        run: command -v shfmt || { sudo apt-get update && sudo apt-get install -y --no-install-recommends shfmt; }
       - name: Check syntax and style
         run: make check
       - name: Test behavior
