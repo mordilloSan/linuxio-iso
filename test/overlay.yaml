@@ -1,0 +1,19 @@
+# What build.sh --test changes in autoinstall.yaml, for test/vm.sh only: no
+# screens, a test user who signs in with the run's key, a small system
+# partition, and a root sign-in to the live installer. Each key replaces the
+# key of the same name; late-commands are appended.
+interactive-sections: []
+identity:
+  hostname: linuxio-iso-test
+  username: tester
+  password: "@HASH@"
+ssh:
+  install-server: true
+  allow-pw: false
+  authorized-keys: ["@KEY@"]
+early-commands:
+  - mkdir -p -m 700 /root/.ssh && echo "@KEY@" > /root/.ssh/authorized_keys
+  - LINUXIO_OS_GIB=8 python3 /cdrom/linuxio/layout.py
+late-commands:
+  - echo 'tester ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/tester && chmod 440 /target/etc/sudoers.d/tester
+shutdown: poweroff

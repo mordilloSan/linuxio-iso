@@ -1,0 +1,19 @@
+[Unit]
+Description=Remove cloud-init once it has made the first user, then what nothing needs
+After=cloud-final.service
+ConditionPathExists=/var/lib/cloud/instance/boot-finished
+
+[Service]
+Type=oneshot
+Environment=DEBIAN_FRONTEND=noninteractive
+# apt's daily job may hold the lock on the first boot.
+ExecStart=/usr/bin/apt-get -o DPkg::Lock::Timeout=300 purge -y cloud-init cloud-init-base cloud-guest-utils eatmydata
+# These were in Ubuntu's image only as dependencies of what the install purged, and are wanted for themselves.
+ExecStart=/usr/bin/apt-mark manual netplan.io fdisk gdisk ethtool netcat-openbsd software-properties-common groff-base curl
+ExecStart=/usr/bin/apt-get -o DPkg::Lock::Timeout=300 autoremove --purge -y
+# The purge leaves the installer's first-boot data, the first user's password hash included.
+ExecStart=/bin/rm -rf /etc/cloud /var/lib/cloud
+ExecStart=/usr/bin/systemctl disable %n
+
+[Install]
+WantedBy=cloud-init.target

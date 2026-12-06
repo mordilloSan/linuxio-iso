@@ -1,0 +1,68 @@
+#!/bin/sh
+# Point GRUB's list of boot partitions at the ones on the disks of the system
+# mirror that are present, and rewrite them when that list changed. With a
+# disk out, the list GRUB's and shim's package scripts read would otherwise
+# name a missing partition and their update would fail.
+set -eu
+export LC_ALL=C
+
+# The boot's unit and apt's hook may run it at the same moment.
+exec 9>/run/linuxio-boot-sync.lock
+flock 9
+
+# At boot the unit starts while udev is still reading the disks again (the
+# initramfs wipes udev's database on its way out), and a disk udev has not
+# finished with has no by-id name yet: it would be left off the list.
+udevadm settle --timeout=30 || true
+
+md=$(findmnt -no SOURCE /)
+name=${md##*/}
+[ -d "/sys/block/$name/md" ] || {
+	echo "linuxio-boot-sync: / is not on an md array"
+	exit 0
+}
+
+# A disk counts while it is present and holds a member of this mirror, in the
+# array or not: one that has just come back is added again a moment later.
+uuid=$(mdadm --detail --export "$md" | sed -n 's/^MD_UUID=//p')
+[ -n "$uuid" ] || {
+	echo "linuxio-boot-sync: could not read the UUID of $md" >&2
+	exit 1
+}
+links=""
+parts=""
+for part in $(lsblk -lno PATH,FSTYPE | awk '$2=="linux_raid_member"{print $1}'); do
+	[ "$(mdadm --examine --export "$part" 2>/dev/null | sed -n 's/^MD_UUID=//p')" = "$uuid" ] || continue
+	disk=$(lsblk -dno PKNAME "$part")
+	esp=$(lsblk -lno PATH,PARTTYPE "/dev/$disk" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')
+	[ -n "$esp" ] || continue
+	for link in /dev/disk/by-id/*; do
+		if [ "$(readlink -f "$link")" = "$esp" ]; then
+			links="$links$link
+"
+			parts="$parts$esp
+"
+			break
+		fi
+	done
+done
+# Kernel names move between boots; the by-id names, sorted, do not.
+want=$(printf '%s' "$links" | sort | paste -sd, - | sed 's/,/, /g')
+[ -n "$want" ] || {
+	echo "linuxio-boot-sync: no boot partition found"
+	exit 0
+}
+
+# The installer wrote its list in another order, and may name a partition by
+# another of its links; only a different set of partitions is a change.
+have=$(debconf-show grub-efi-amd64 2>/dev/null | sed -n 's/^[* ] *grub-efi\/install_devices: //p' |
+	tr ',' '\n' | sed 's/^ *//' | while read -r link; do readlink -f "$link" 2>/dev/null || true; done | sort)
+# Left by a rewrite that failed: the list was already saved, so only this says to try again.
+retry=/var/lib/linuxio-boot-sync.retry
+[ "$(printf '%s' "$parts" | sort)" = "$have" ] && [ ! -e "$retry" ] && exit 0
+
+touch "$retry"
+echo "grub-efi-amd64 grub-efi/install_devices multiselect $want" | debconf-set-selections
+/usr/lib/grub/grub-multi-install
+rm -f "$retry"
+echo "linuxio-boot-sync: rewrote $want"

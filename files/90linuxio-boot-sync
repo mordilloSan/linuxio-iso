@@ -1,0 +1,2 @@
+// Before every dpkg run: GRUB and shim read this list in their package scripts.
+DPkg::Pre-Invoke { "/usr/local/sbin/linuxio-boot-sync || true"; };

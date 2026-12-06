@@ -1,0 +1,15 @@
+# Subiquity reads this from the root of the ISO. layout.py adds the storage
+# section before anything is erased; late.sh makes the installed system boot
+# with a disk missing. See docs/design.md.
+autoinstall:
+  version: 1
+  interactive-sections: [keyboard, identity, ssh]
+  source:
+    id: ubuntu-server-minimal
+  # The ISO no longer carries the NVIDIA packages; never try to install them.
+  drivers:
+    install: false
+  early-commands:
+    - python3 /cdrom/linuxio/layout.py
+  late-commands:
+    - sh /cdrom/linuxio/late.sh
