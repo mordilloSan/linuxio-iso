@@ -13,7 +13,7 @@ says what the installed machine must do and why each setting is there.
 - The install needs nothing from the network. A step that would is refused
   unless what it needs is checked before the erase, in `layout.py`.
 - No user, password or key is baked into the shipped ISO. Only the test build
-  (`build.sh --test`) carries a test user and key.
+  (`iso/build.sh --test`) carries a test user and key.
 - Ubuntu's ISO is repacked with files added and the NVIDIA driver packages
   taken out of its package pool, and nothing else changed: its GRUB menu,
   shim, GRUB, kernel and package index stay as they are.
@@ -27,7 +27,7 @@ says what the installed machine must do and why each setting is there.
 
 - `make check` lints the shell scripts (`shellcheck`, `shfmt -d`) and
   `make test` runs the unit tests; both run on every pull request.
-- A change of the Ubuntu ISO in `ubuntu.env` is followed by a full
+- A change of the Ubuntu ISO in `iso/ubuntu.env` is followed by a full
   `make test-vm`: the confirmation rests on the order of Subiquity's screens.
 - `make test-vm` installs the ISO in a libvirt VM and pulls its disks. It
   needs `xorriso`, libvirt with OVMF and a 3 GB download, takes about an hour

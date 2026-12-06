@@ -1,4 +1,4 @@
-"""Unit tests of files/layout.py: which disks are taken, the layout, the refusals."""
+"""Unit tests of iso/files/layout.py: which disks are taken, the layout, the refusals."""
 
 import importlib.util
 import os
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location("layout", Path(__file__).parent.parent / "files" / "layout.py")
+_spec = importlib.util.spec_from_file_location("layout", Path(__file__).parent.parent / "iso" / "files" / "layout.py")
 layout = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(layout)
 GIB = layout.GIB

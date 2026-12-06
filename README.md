@@ -42,7 +42,7 @@ make iso
 ```
 
 The first run downloads Ubuntu's server ISO (3 GB) into `~/.cache/linuxio-iso`
-and checks it against the SHA-256 in `ubuntu.env`. The result is
+and checks it against the SHA-256 in `iso/ubuntu.env`. The result is
 `dist/linuxio-ubuntu-<version>-amd64.iso`. Write it to a USB stick with any
 ISO writer.
 

@@ -5,7 +5,8 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-# shellcheck source=ubuntu.env
+root=$(dirname "$here")
+# shellcheck source=SCRIPTDIR/ubuntu.env
 . "$here/ubuntu.env"
 cache=${LINUXIO_ISO_CACHE:-$HOME/.cache/linuxio-iso}
 
@@ -56,7 +57,7 @@ name=linuxio-${UBUNTU_ISO/-live-server/}
 if [ -n "$key" ]; then
 	name=${name%.iso}-test.iso
 	hash=$(openssl passwd -6 "$(openssl rand -hex 16)")
-	python3 - "$here/autoinstall.yaml" "$here/test/overlay.yaml" "$(cat "$key")" "$hash" >"$stage/autoinstall.yaml" <<'PY'
+	python3 - "$here/autoinstall.yaml" "$root/test/overlay.yaml" "$(cat "$key")" "$hash" >"$stage/autoinstall.yaml" <<'PY'
 import sys, yaml
 
 base, overlay, key, pwhash = sys.argv[1:]
@@ -71,8 +72,8 @@ else
 	cp "$here/autoinstall.yaml" "$stage/autoinstall.yaml"
 fi
 
-out=$here/dist/$name
-mkdir -p "$here/dist"
+out=$root/dist/$name
+mkdir -p "$root/dist"
 rm -f "$out"
 # Ubuntu's NVIDIA driver packages are a third of the ISO and this installer
 # never installs them. Only the files go, with their lines in the list the live
