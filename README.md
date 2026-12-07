@@ -1,17 +1,23 @@
 # linuxio-iso
 
 An installer ISO for a home or small-office server: Ubuntu Server with the
-operating system mirrored on every disk, no snaps and no cloud-init. It is
-the base for [LinuxIO](https://github.com/mordilloSan/LinuxIO), which you add
-afterwards with two commands.
+operating system mirrored on the disks you choose, every disk unless you say
+otherwise, no snaps and no cloud-init. It is the base for
+[LinuxIO](https://github.com/mordilloSan/LinuxIO), which you add afterwards
+with two commands.
 
-> **The installer erases every fixed disk in the machine, whole.** Pools,
-> partitions and data on them are lost. It lists each disk first and then asks before
-> it does; USB disks and the install medium are left alone.
+> **The installer erases the disks you choose, whole, and offers every fixed
+> disk in the machine.** Pools, partitions and data on them are lost. It lists
+> each disk first and then asks before it does; USB disks and the install
+> medium are left alone.
+>
+> The exception is a disk this installer laid out before. On a
+> [reinstall](#reinstalling) it gets a new system and keeps the partitions
+> after the system's, so a pool made there is still there afterwards.
 
 ## What you get
 
-Every disk of at least 34 GiB gets the same three parts:
+Every disk you choose, of at least 34 GiB, gets the same three parts:
 
 | Part | Size | Holds |
 |---|---|---|
@@ -20,6 +26,10 @@ Every disk of at least 34 GiB gets the same three parts:
 | The rest | everything else | Nothing; make pools there in LinuxIO's Storage page |
 
 The machine needs UEFI and at least two disks.
+
+A disk you do not choose is not touched and carries no system. With the
+system on two SSDs, say, the hard disks beside them hold only data: nothing
+of the system is written to them, and a pool can be given each one whole.
 
 ## What is on the installed system
 
@@ -46,8 +56,16 @@ as on any Ubuntu Server.
 | Put that disk back | Rebuilds its copy of the system by itself |
 | Boot with only one disk left | Boots |
 | Add a new or blank disk | Nothing; it is yours to use in LinuxIO |
+| Put a blank disk in place of one that is gone, then `sudo linuxio-system-disk /dev/sdX` | Makes it a system disk: a boot partition, a copy of the system and GRUB |
 
-A replacement for a failed disk is not made a system disk automatically.
+A replacement for a disk that is gone is not made a system disk by itself: a
+disk you put in is yours until you name it. `linuxio-system-disk` refuses a
+disk that holds anything unless you add `--erase`, refuses one that is in
+use, and does nothing while the mirror has all its disks.
+
+A pool in the rest of those disks needs its own replacement as well, a
+partition on the new disk and `zpool replace`: ZFS replaces a disk by itself
+only in a pool that was given whole disks.
 
 ## Building the ISO
 
@@ -71,15 +89,32 @@ it on; share this repository instead and let people build their own.
 ## Installing
 
 1. Start the machine from the USB stick, in UEFI mode.
-2. Read the list of disks that will be erased. Press Enter to go on, or
+2. Choose the disks that carry the system: type their numbers and press
+   Enter, or press Enter alone for every disk. A machine with only two
+   usable disks is not asked.
+3. Read the list of what happens to each disk. Press Enter to go on, or
    switch the machine off; nothing has been changed yet.
-3. Choose the keyboard.
-4. Answer "Confirm destructive action". **Continue** erases the disks and
+4. Choose the keyboard.
+5. Answer "Confirm destructive action". **Continue** erases the disks and
    starts the install; **No**, which is selected, goes back.
-5. Enter the host name, your name, a user name and a password, and choose
+6. Enter the host name, your name, a user name and a password, and choose
    whether to install an SSH server (off unless you tick it).
-6. Wait a few minutes, choose **Reboot Now** and remove the stick.
-7. Sign in on the console with the user you made.
+7. Wait a few minutes, choose **Reboot Now** and remove the stick.
+8. Sign in on the console with the user you made.
+
+## Reinstalling
+
+Start from the stick again. The disks that hold a system are marked, and
+Enter alone takes those and no other. On each of them the boot and system
+partitions are made anew and every partition after them is kept, which the
+list says before you go on. A disk you do not choose keeps its data but not
+its copy of the old system. When only one disk holds a system, Enter alone
+takes nothing and you type the numbers.
+
+The new system knows nothing of the pools. Once ZFS is installed again,
+`sudo zpool import` lists the pools it finds and `sudo zpool import <name>`
+brings one back, with its mount points and properties; add `-f` when it says
+the pool was last used by another system.
 
 ## Adding LinuxIO
 
@@ -104,7 +139,7 @@ result.
 |---|---|---|
 | Install from the stick | Ends at "Installation complete" | |
 | `sudo efibootmgr` | One `Ubuntu` entry per disk | |
-| `cat /proc/mdstat` | The mirror shows every disk, e.g. `[4/4] [UUUU]` | |
+| `cat /proc/mdstat` | The mirror shows every disk you chose, e.g. `[4/4] [UUUU]` | |
 | Power off, pull one disk, power on | Boots in under a minute | |
 | Power off, put it back, power on | `/proc/mdstat` returns to all disks by itself | |
 | The same two steps with each other disk in turn | The same, whichever disk is out | |
@@ -115,8 +150,8 @@ result.
 ## Working on it
 
 `make check` lints the shell scripts and `make test` runs the unit tests.
-`make test-vm` installs the ISO in a libvirt VM with four disks and pulls
-them in turn; read `AGENTS.md` before running it, since it needs about 60 GB
-of free disk space. What the installer does is in `iso/autoinstall.yaml`,
+`make test-vm` installs the ISO in a libvirt VM with four disks, pulls them
+in turn, replaces one and reinstalls over them; read `AGENTS.md` before
+running it, since it needs about 60 GB of free disk space. What the installer does is in `iso/autoinstall.yaml`,
 `iso/files/layout.py` and `iso/files/late.sh`; the comments there say why
 each step is there.

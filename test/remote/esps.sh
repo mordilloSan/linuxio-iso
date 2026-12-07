@@ -1,6 +1,7 @@
 #!/bin/bash
-# esps.sh N, as root: N boot partitions, each with both loaders, all holding
-# the same files, and GRUB's list naming N.
+# esps.sh N, as root: N boot partitions on the disks the system mirror runs
+# on, each with both loaders, all holding the same files, and GRUB's list
+# naming N. A boot partition on any other disk is not this system's.
 set -u
 faults=0
 bad() {
@@ -9,7 +10,14 @@ bad() {
 }
 sums=""
 count=0
-for esp in $(lsblk -lno PATH,PARTTYPE | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}'); do
+md=$(findmnt -no SOURCE /)
+for member in "/sys/block/${md##*/}/slaves"/*; do
+	disk=$(lsblk -dno PKNAME "/dev/${member##*/}")
+	esp=$(lsblk -lno PATH,PARTTYPE "/dev/$disk" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')
+	[ -n "$esp" ] || {
+		bad "/dev/$disk has no boot partition"
+		continue
+	}
 	count=$((count + 1))
 	if mount -o ro "$esp" /mnt; then
 		[ -d /mnt/EFI/BOOT ] && [ -d /mnt/EFI/ubuntu ] || bad "$esp lacks EFI/BOOT or EFI/ubuntu"

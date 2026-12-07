@@ -1,0 +1,77 @@
+#!/bin/sh
+# linuxio-system-disk [--erase] DISK, as root: make DISK a system disk in place
+# of one that is gone. It gets a boot partition and a member of the system
+# mirror, each the size the other disks have, and GRUB; the rest of it is left
+# unpartitioned, as the installer leaves it.
+#
+# A disk that holds anything is refused unless --erase is given, and a disk in
+# use is refused either way. Nothing here runs by itself: a disk put into the
+# machine is the owner's until they name it.
+set -eu
+export LC_ALL=C
+
+die() {
+	echo "linuxio-system-disk: $*" >&2
+	exit 1
+}
+
+erase=""
+if [ "${1:-}" = --erase ]; then
+	erase=1
+	shift
+fi
+[ $# = 1 ] || die "usage: linuxio-system-disk [--erase] DISK"
+[ "$(id -u)" = 0 ] || die "run it as root"
+disk=$(readlink -f "$1")
+[ "$(lsblk -dno TYPE "$disk" 2>/dev/null)" = disk ] || die "$1 is not a whole disk"
+
+md=$(findmnt -no SOURCE /)
+name=${md##*/}
+[ -d "/sys/block/$name/md" ] || die "/ is not on an md array"
+
+# The sizes are those of a disk the mirror runs on now.
+esp_size=""
+part_size=""
+for slave in "/sys/block/$name/slaves"/*; do
+	member=/dev/${slave##*/}
+	from=/dev/$(lsblk -dno PKNAME "$member")
+	[ "$from" != "$disk" ] || die "$disk is a system disk already"
+	[ -z "$part_size" ] || continue
+	part_size=$(lsblk -bdno SIZE "$member")
+	esp_size=$(lsblk -blno SIZE,PARTTYPE "$from" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')
+done
+[ -n "$part_size" ] && [ -n "$esp_size" ] || die "could not read the sizes of the system partitions on the mirror's disks"
+
+# Only a missing member's place is filled; a mirror with all its disks is left as it is.
+[ "$(cat "/sys/block/$name/md/degraded")" -gt 0 ] || die "the system mirror has all its disks; there is none to replace"
+[ "$(lsblk -bdno SIZE "$disk")" -ge $((esp_size + part_size + (2 << 20))) ] ||
+	die "$disk is too small: it needs $(((esp_size + part_size) >> 30)) GiB"
+[ -z "$(lsblk -no MOUNTPOINTS "$disk" | tr -d '[:space:]')" ] || die "$disk is in use: a filesystem on it is mounted"
+
+if [ -n "$(lsblk -no FSTYPE,PTTYPE "$disk" | tr -d '[:space:]')" ]; then
+	[ -n "$erase" ] || die "$disk is not blank; --erase erases it, with everything on it"
+	# wipefs opens each exclusively, so a partition or disk a pool, a volume
+	# group or another mirror holds stops this before anything is written.
+	for dev in $(lsblk -lnpo PATH,TYPE "$disk" | awk '$2=="part"{print $1}') "$disk"; do
+		wipefs -a "$dev" >/dev/null || die "$dev is in use"
+	done
+fi
+
+# It fails on what is left of a table wipefs has just cut, and has still cleared it.
+sgdisk --zap-all "$disk" >/dev/null 2>&1 || true
+sgdisk -n "1:0:+$((esp_size / 1024))K" -t 1:EF00 -n "2:0:+$((part_size / 1024))K" -t 2:8300 "$disk" >/dev/null
+udevadm settle --timeout=30 || true
+esp=$(lsblk -lnpo PATH,PARTN "$disk" | awk '$2==1{print $1}')
+part=$(lsblk -lnpo PATH,PARTN "$disk" | awk '$2==2{print $1}')
+[ -b "$esp" ] && [ -b "$part" ] || die "the new partitions of $disk did not appear"
+
+mkfs.vfat -F 32 "$esp" >/dev/null
+mdadm --manage "$md" --add "$part"
+# linuxio-boot-sync finds the mirror's members by what udev last read on them.
+udevadm trigger --action=change --settle "$part" || true
+# GRUB goes on the new boot partition, and on GRUB's list of them. The mark
+# makes it write even when the list is unchanged: a disk in the old one's
+# place can come up under the old one's name.
+touch /var/lib/linuxio-boot-sync.retry
+/usr/local/sbin/linuxio-boot-sync
+echo "linuxio-system-disk: $disk is a system disk; the mirror is copying to it, see /proc/mdstat"

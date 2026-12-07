@@ -53,6 +53,8 @@ in_target update-initramfs -u -k all
 install -m 755 /cdrom/linuxio/linuxio-boot-sync "$T/usr/local/sbin/linuxio-boot-sync"
 install -m 644 /cdrom/linuxio/linuxio-boot-sync.service "$T/etc/systemd/system/linuxio-boot-sync.service"
 in_target systemctl enable linuxio-boot-sync.service
+# And a disk that replaces one that is gone is made a system disk by one command.
+install -m 755 /cdrom/linuxio/linuxio-system-disk "$T/usr/local/sbin/linuxio-system-disk"
 
 # 8. No snaps, now or later: apt refuses a package that would bring snapd back.
 in_target apt-get purge -y snapd lxd-installer

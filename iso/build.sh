@@ -45,7 +45,8 @@ mkdir -p "$cache" "$stage/linuxio/debs"
 while read -r path sum; do
 	[ -n "$path" ] || continue
 	deb=$cache/${path##*/}
-	if ! echo "$sum  $deb" | sha256sum --check --status 2>/dev/null; then
+	# Not run on a missing file: some sha256sum print that on stdout, where the ISO's name goes.
+	if ! { [ -f "$deb" ] && echo "$sum  $deb" | sha256sum --check --status; }; then
 		echo "build.sh: downloading $UBUNTU_ARCHIVE/$path" >&2
 		curl -fL --retry 3 -o "$deb.part" "$UBUNTU_ARCHIVE/$path"
 		mv "$deb.part" "$deb"

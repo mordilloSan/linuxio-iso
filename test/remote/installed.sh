@@ -1,7 +1,9 @@
 #!/bin/bash
-# Run as root on the installed system: everything the install must leave.
+# installed.sh [N], as root on the installed system: everything the install
+# must leave, on a system that N disks carry, 4 unless given.
 # Prints one line per fault and exits 1 when there is any.
 set -u
+n=${1:-4}
 faults=0
 bad() {
 	echo "installed.sh: $*"
@@ -23,11 +25,11 @@ else
 fi
 [ ! -e /var/lib/linuxio-boot-sync.retry ] || bad "linuxio-boot-sync left its retry mark"
 grep -qx 'POLICY action=re-add' /etc/mdadm/mdadm.conf || bad "mdadm.conf: no POLICY action=re-add"
-grep -A2 "^$name :" /proc/mdstat | grep -q '\[4/4\] \[UUUU\]' || bad "the mirror is not 4 of 4: $(grep -A1 "^$name :" /proc/mdstat | tr -s ' \n' ' ')"
+grep -A2 "^$name :" /proc/mdstat | grep -q "\[$n/$n\] \[U*\]" || bad "the mirror is not $n of $n: $(grep -A1 "^$name :" /proc/mdstat | tr -s ' \n' ' ')"
 grep -A3 "^$name :" /proc/mdstat | grep -q 'bitmap:' || bad "the mirror has no bitmap"
 
 entries=$(efibootmgr | grep -ci '^Boot[0-9A-F]*\*\? *ubuntu')
-[ "$entries" = 4 ] || bad "$entries Ubuntu firmware entries, not 4"
+[ "$entries" = "$n" ] || bad "$entries Ubuntu firmware entries, not $n"
 
 for d in $(lsblk -dno NAME,TYPE | awk '$2=="disk"{print $1}'); do
 	total=$(lsblk -bdno SIZE "/dev/$d")

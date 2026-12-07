@@ -5,7 +5,7 @@
 THIS_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 
 # The Check workflow runs make check and make test on every pull request.
-SHELL_FILES := $(wildcard iso/build.sh iso/files/late.sh iso/files/linuxio-boot-sync test/vm.sh test/remote/*.sh)
+SHELL_FILES := $(wildcard iso/build.sh iso/files/late.sh iso/files/linuxio-boot-sync iso/files/linuxio-system-disk test/vm.sh test/remote/*.sh)
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf " %-9s %s\n", $$1, $$2}' $(THIS_MAKEFILE)

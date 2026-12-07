@@ -1,6 +1,6 @@
 #!/bin/bash
 # test/vm.sh [case...]: install the ISO in a four-disk libvirt VM and check it.
-# Cases: install disks reinstall confirm, or all (the default).
+# Cases: install disks replace reinstall confirm, or all (the default).
 # KEEP=1 leaves the VM and its disks in place after a failure.
 #
 # Touches only the domain linuxio-iso-test and the volumes linuxio-iso-test-*
@@ -19,6 +19,8 @@ SSH_OPTS=(-i "$work/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
 	-o ConnectTimeout=8 -o BatchMode=yes)
 ISO="" # the test ISO, as build.sh names it
 INSTALLED=""
+ASKED=""
+LISTED=""
 UP_SECONDS=0
 
 v() { virsh -c qemu:///system "$@"; }
@@ -169,8 +171,9 @@ put() { v attach-device "$D" "$work/disk$1.xml" --config >/dev/null; }
 pull_live() { v detach-disk "$D" "$(dev "$1")" --live --config >/dev/null; }
 put_live() { v attach-device "$D" "$work/disk$1.xml" --live --config >/dev/null; }
 
-wait_mirror() { # N: the mirror shows N of 4 members and no sync is running
-	local end=$((SECONDS + 180))
+wait_mirror() { # N [SECONDS]: the mirror shows N of 4 members and no sync is running
+	local limit=${2:-180}
+	local end=$((SECONDS + limit))
 	while [ $SECONDS -lt $end ]; do
 		if T=10 ssh_as tester "grep -q '\[4/$1\]' /proc/mdstat && ! grep -Eq 'recovery|resync' /proc/mdstat" 2>/dev/null; then
 			return 0
@@ -178,7 +181,7 @@ wait_mirror() { # N: the mirror shows N of 4 members and no sync is running
 		sleep 3
 	done
 	T=10 ssh_as tester cat /proc/mdstat >&2 || true
-	fail "the mirror did not reach $1 of 4 within 180 s"
+	fail "the mirror did not reach $1 of 4 within $limit s"
 }
 
 # ---- cases ----------------------------------------------------------------
@@ -192,18 +195,25 @@ boot_installer() { # ISO: fresh firmware, the ISO as the cdrom, power on
 	v start "$D" >/dev/null
 }
 
-pass_disk_list() { # the installer's own screen: every disk by serial, then Enter
-	local text
-	wait_screen "will be ERASED" 600
-	text=$(screen)
+# The installer's own two screens. The question of which disks carry the
+# system is answered with the keys given, or with Enter alone; then the list
+# must name every disk by serial. ASKED and LISTED keep what each showed.
+pass_disk_list() { # [KEY...]
+	wait_screen "which disks carry the system" 600
+	ASKED=$(screen)
+	type_keys "${@:-KEY_ENTER}"
+	wait_screen "asks once more" 60
+	LISTED=$(screen)
 	for n in 1 2 3 4; do
-		case $text in *"ISO-D$n"*) ;; *) fail "the disk list on the screen does not name ISO-D$n" ;; esac
+		case $LISTED in *"ISO-D$n"*) ;; *) fail "the disk list on the screen does not name ISO-D$n" ;; esac
 	done
 	type_keys KEY_ENTER
 }
 
-answer_yes_and_install() {
-	pass_disk_list
+shown() { grep -o -- "$2" <<<"$1" | wc -l; } # TEXT PHRASE: how many times a screen showed it
+
+answer_yes_and_install() { # [KEY...], for pass_disk_list
+	pass_disk_list "$@"
 	wait_screen "Continue with autoinstall" 300
 	type_keys KEY_Y KEY_E KEY_S KEY_ENTER
 	say "  answered yes; installing"
@@ -221,6 +231,9 @@ case_install() {
 	new_disks
 	boot_installer "$ISO"
 	answer_yes_and_install
+	case $ASKED in *"Enter alone takes 1 2 3 4."*) ;; *) fail "blank disks: Enter alone was not offered as every disk" ;; esac
+	[ "$(shown "$LISTED" "ISO-D")" = 4 ] && [ "$(shown "$LISTED" "will be ERASED")" = 1 ] ||
+		fail "the list did not show four disks to erase"
 	vm_up
 	remote "$here/test/remote/installed.sh"
 	remote "$here/test/remote/esps.sh" 4
@@ -305,14 +318,64 @@ case_disks() {
 
 need_install() { [ -n "$INSTALLED" ] || case_install; }
 
-case_reinstall() { # over disks that hold the first install's mirror and boot partitions
+case_replace() { # a blank disk in place of one that is gone, made a system disk by linuxio-system-disk
 	need_install
+	local r=$here/test/remote n=4 new other m
+	say "  disk $n pulled with the power on, a blank one in its place"
+	pull_live "$n"
+	sleep 5
+	remote "$r/write.sh"
+	wait_mirror 3
+	v vol-delete --pool "$POOL" "$D-d$n.qcow2" >/dev/null
+	v vol-create-as "$POOL" "$D-d$n.qcow2" 12G --format qcow2 >/dev/null
+	put_live "$n"
+	sleep 5
+	new=$(run lsblk -dnpo PATH,SERIAL | awk -v s="ISO-D$n" '$2==s{print $1}')
+	other=$(run lsblk -dnpo PATH,SERIAL | awk '$2=="ISO-D1"{print $1}')
+	[ -n "$new" ] && [ -n "$other" ] || fail "the blank disk did not appear"
+	! run /usr/local/sbin/linuxio-system-disk --erase "$other" 2>/dev/null ||
+		fail "linuxio-system-disk took a disk the mirror runs on"
+	run /usr/local/sbin/linuxio-system-disk "$new" >/dev/null || fail "linuxio-system-disk failed on the blank disk"
+	wait_mirror 4 900 # a whole member is copied, not what changed while a disk was out
+	remote "$r/esps.sh" 4
+
+	say "  the replacement alone"
+	vm_down
+	for m in 1 2 3; do pull "$m"; done
+	vm_up
+	[ $UP_SECONDS -le 60 ] || fail "took ${UP_SECONDS}s to boot from the replacement, over 60"
+	remote "$r/degraded.sh" 1
+	remote "$r/write.sh"
+
+	say "  the other three returned"
+	vm_down
+	for m in 1 2 3; do put "$m"; done
+	vm_up
+	wait_mirror 4
+}
+
+# Over four disks that hold a system, each with a partition made after it, as
+# a pool is: the system goes on two of them, and all four partitions stay.
+case_reinstall() {
+	need_install
+	local r=$here/test/remote
+	remote "$r/keep.sh" make
 	vm_down
 	boot_installer "$ISO"
-	answer_yes_and_install
+	answer_yes_and_install KEY_1 KEY_SPACE KEY_2 KEY_ENTER
+	[ "$(shown "$ASKED" "holds a system now")" = 4 ] || fail "the question did not show four disks that hold a system"
+	case $ASKED in *"Enter alone takes 1 2 3 4."*) ;; *) fail "Enter alone was not offered as the four disks that hold a system" ;; esac
+	[ "$(shown "$LISTED" "keeps 1")" = 2 ] && [ "$(shown "$LISTED" "but not its old system")" = 2 ] ||
+		fail "the list did not show two disks keeping a partition and two not chosen"
+	case $LISTED in *"will be ERASED"*) fail "the list says a disk is erased whole" ;; esac
 	vm_up
-	remote "$here/test/remote/installed.sh"
-	remote "$here/test/remote/esps.sh" 4
+	remote "$r/installed.sh" 2
+	remote "$r/esps.sh" 2
+	remote "$r/keep.sh" check
+	[ "$(run lsblk -lno FSTYPE | grep -c linux_raid_member)" = 2 ] ||
+		fail "a disk that was not chosen still holds a member of the old mirror"
+	# For the next case: this system is on two disks, and the cases above need four.
+	INSTALLED=""
 }
 
 allocated() { # bytes written to the four disk images
@@ -322,8 +385,10 @@ allocated() { # bytes written to the four disk images
 # The shipped ISO, which has no sign-in: its screens are driven blind, by time,
 # and judged by what reaches the disk images. Enter alone can never erase,
 # since the installer's question starts on No.
-shipped_keys() { # LAST_KEY...: the disk list, the keyboard screen, then the question
+shipped_keys() { # LAST_KEY...: which disks, the disk list, the keyboard screen, then the question
 	sleep "${BOOT_WAIT:-150}"
+	type_keys KEY_ENTER # which disks carry the system: all four
+	sleep 10
 	type_keys KEY_ENTER # the disk list
 	sleep 30
 	type_keys KEY_ENTER # Keyboard: Done
@@ -403,7 +468,7 @@ main() {
 	[ -f "$ISO" ] || fail "the build did not name the ISO it wrote: $ISO"
 
 	[ $# -gt 0 ] || set -- all
-	[ "$1" != all ] || set -- install disks reinstall confirm
+	[ "$1" != all ] || set -- install disks replace reinstall confirm
 	for c in "$@"; do
 		declare -F "case_$c" >/dev/null || fail "no such case: $c"
 		say "$c"
