@@ -1,8 +1,9 @@
 #!/bin/sh
-# linuxio-system-disk [--erase] DISK, as root: make DISK a system disk in place
-# of one that is gone. It gets a boot partition and a member of the system
-# mirror, each the size the other disks have, and GRUB; the rest of it is left
-# unpartitioned, as the installer leaves it.
+# linuxio-system-disk [--erase] DISK, as root: make DISK a system disk, in
+# place of one that is gone or, when the mirror has all its disks, as one
+# more. It gets a boot partition and a member of the system mirror, each the
+# size the other disks have, and GRUB; the rest of it is left unpartitioned,
+# as the installer leaves it.
 #
 # A disk that holds anything is refused unless --erase is given, and a disk in
 # use is refused either way. Nothing here runs by itself: a disk put into the
@@ -42,8 +43,8 @@ for slave in "/sys/block/$name/slaves"/*; do
 done
 [ -n "$part_size" ] && [ -n "$esp_size" ] || die "could not read the sizes of the system partitions on the mirror's disks"
 
-# Only a missing member's place is filled; a mirror with all its disks is left as it is.
-[ "$(cat "/sys/block/$name/md/degraded")" -gt 0 ] || die "the system mirror has all its disks; there is none to replace"
+missing=$(cat "/sys/block/$name/md/degraded")
+members=$(cat "/sys/block/$name/md/raid_disks")
 [ "$(lsblk -bdno SIZE "$disk")" -ge $((esp_size + part_size + (2 << 20))) ] ||
 	die "$disk is too small: it needs $(((esp_size + part_size) >> 30)) GiB"
 [ -z "$(lsblk -no MOUNTPOINTS "$disk" | tr -d '[:space:]')" ] || die "$disk is in use: a filesystem on it is mounted"
@@ -67,6 +68,9 @@ part=$(lsblk -lnpo PATH,PARTN "$disk" | awk '$2==2{print $1}')
 
 mkfs.vfat -F 32 "$esp" >/dev/null
 mdadm --manage "$md" --add "$part"
+# It takes a missing member's place by itself; with none missing it waits as a
+# spare until the mirror is made one disk wider.
+[ "$missing" -gt 0 ] || mdadm --grow "$md" --raid-devices=$((members + 1))
 # linuxio-boot-sync finds the mirror's members by what udev last read on them.
 udevadm trigger --action=change --settle "$part" || true
 # GRUB goes on the new boot partition, and on GRUB's list of them. The mark

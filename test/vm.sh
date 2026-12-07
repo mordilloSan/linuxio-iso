@@ -171,17 +171,17 @@ put() { v attach-device "$D" "$work/disk$1.xml" --config >/dev/null; }
 pull_live() { v detach-disk "$D" "$(dev "$1")" --live --config >/dev/null; }
 put_live() { v attach-device "$D" "$work/disk$1.xml" --live --config >/dev/null; }
 
-wait_mirror() { # N [SECONDS]: the mirror shows N of 4 members and no sync is running
-	local limit=${2:-180}
+wait_mirror() { # N [SECONDS [OF]]: the mirror shows N of 4 members, or of OF, and no sync is running
+	local limit=${2:-180} of=${3:-4}
 	local end=$((SECONDS + limit))
 	while [ $SECONDS -lt $end ]; do
-		if T=10 ssh_as tester "grep -q '\[4/$1\]' /proc/mdstat && ! grep -Eq 'recovery|resync' /proc/mdstat" 2>/dev/null; then
+		if T=10 ssh_as tester "grep -q '\[$of/$1\]' /proc/mdstat && ! grep -Eq 'recovery|resync' /proc/mdstat" 2>/dev/null; then
 			return 0
 		fi
 		sleep 3
 	done
 	T=10 ssh_as tester cat /proc/mdstat >&2 || true
-	fail "the mirror did not reach $1 of 4 within $limit s"
+	fail "the mirror did not reach $1 of $of within $limit s"
 }
 
 # ---- cases ----------------------------------------------------------------
@@ -356,9 +356,10 @@ case_replace() { # a blank disk in place of one that is gone, made a system disk
 
 # Over four disks that hold a system, each with a partition made after it, as
 # a pool is: the system goes on two of them, and all four partitions stay.
+# Then linuxio-system-disk makes one of the other two a third system disk.
 case_reinstall() {
 	need_install
-	local r=$here/test/remote
+	local r=$here/test/remote more n m
 	remote "$r/keep.sh" make
 	vm_down
 	boot_installer "$ISO"
@@ -374,6 +375,24 @@ case_reinstall() {
 	remote "$r/keep.sh" check
 	[ "$(run lsblk -lno FSTYPE | grep -c linux_raid_member)" = 2 ] ||
 		fail "a disk that was not chosen still holds a member of the old mirror"
+
+	say "  a third disk added to the mirror, which has both of its own"
+	more=$(remote "$r/other-disk.sh") || fail "found no disk the mirror does not run on"
+	n=$(run lsblk -dno SERIAL "$more")
+	n=${n#ISO-D}
+	! run /usr/local/sbin/linuxio-system-disk "$more" 2>/dev/null ||
+		fail "linuxio-system-disk took a disk that holds a partition, without --erase"
+	remote "$r/keep.sh" check
+	run /usr/local/sbin/linuxio-system-disk --erase "$more" >/dev/null || fail "linuxio-system-disk --erase failed"
+	wait_mirror 3 900 3
+	remote "$r/esps.sh" 3
+
+	say "  that disk alone"
+	vm_down
+	for m in 1 2 3 4; do [ "$m" = "$n" ] || pull "$m"; done
+	vm_up
+	[ $UP_SECONDS -le 60 ] || fail "took ${UP_SECONDS}s to boot from the added disk, over 60"
+	wait_mirror 1 30 3
 	# For the next case: this system is on two disks, and the cases above need four.
 	INSTALLED=""
 }

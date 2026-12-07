@@ -57,15 +57,26 @@ as on any Ubuntu Server.
 | Boot with only one disk left | Boots |
 | Add a new or blank disk | Nothing; it is yours to use in LinuxIO |
 | Put a blank disk in place of one that is gone, then `sudo linuxio-system-disk /dev/sdX` | Makes it a system disk: a boot partition, a copy of the system and GRUB |
+| The same command while the mirror has all its disks | Makes it one more system disk |
 
-A replacement for a disk that is gone is not made a system disk by itself: a
-disk you put in is yours until you name it. `linuxio-system-disk` refuses a
-disk that holds anything unless you add `--erase`, refuses one that is in
-use, and does nothing while the mirror has all its disks.
+A disk you put in is not made a system disk by itself, a replacement
+included: it is yours until you name it.
 
 A pool in the rest of those disks needs its own replacement as well, a
 partition on the new disk and `zpool replace`: ZFS replaces a disk by itself
 only in a pool that was given whole disks.
+
+## Commands on the installed system
+
+Both are in `/usr/local/sbin` and need root.
+
+| Command | What it does | When it runs |
+|---|---|---|
+| `linuxio-system-disk [--erase] DISK` | Makes `DISK` a system disk: a boot partition and a system partition the size the other disks have, a copy of the system and GRUB. It fills the place of a disk that is gone, or widens the mirror by one when none is. A disk that holds anything is refused without `--erase`, which erases it whole; a disk in use is refused either way | Only when you run it |
+| `linuxio-boot-sync` | Points GRUB's list of boot partitions at the system disks that are present, and writes GRUB to them when that list changed | By itself, at every boot and before apt installs anything; there is seldom a reason to run it |
+
+Nothing takes a disk out of the system mirror for good; that is `mdadm`'s
+`--fail`, `--remove` and `--grow --raid-devices`, by hand.
 
 ## Building the ISO
 
