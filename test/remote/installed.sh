@@ -1,6 +1,7 @@
 #!/bin/bash
-# installed.sh [N], as root on the installed system: everything the install
-# must leave, on a system that N disks carry, 4 unless given.
+# installed.sh [N [linuxio]], as root on the installed system: everything the
+# install must leave, on a system that N disks carry, 4 unless given, with
+# LinuxIO when the person asked for it and without it otherwise.
 # Prints one line per fault and exits 1 when there is any.
 set -u
 n=${1:-4}
@@ -57,7 +58,12 @@ pro config show | grep -q '^apt_news  *False' || bad "apt still fetches Ubuntu's
 [ ! -e /snap ] && [ ! -e /var/snap ] && [ ! -e /var/lib/snapd ] || bad "snapd's directories are still there"
 units=$(systemctl list-unit-files --no-legend | grep -E '^(snapd|cloud-(init|config|final))' | awk '{print $1}' | tr '\n' ' ')
 [ -z "$units" ] || bad "units of snapd or cloud-init are still there: $units"
-dpkg-query -W -f='${Status}' linuxio 2>/dev/null | grep -q 'ok installed' && bad "the installer installed linuxio"
+if [ "${2:-}" = linuxio ]; then
+	dpkg-query -W -f='${Status}' linuxio 2>/dev/null | grep -q 'ok installed' || bad "linuxio was asked for and is not installed"
+	curl -ksS -o /dev/null --max-time 20 https://127.0.0.1:8090/ || bad "LinuxIO does not answer on port 8090"
+else
+	dpkg-query -W -f='${Status}' linuxio 2>/dev/null | grep -q 'ok installed' && bad "the installer installed linuxio unasked"
+fi
 make --version >/dev/null 2>&1 || bad "make does not run"
 ping -c1 -W2 127.0.0.1 >/dev/null 2>&1 || bad "ping does not run"
 # Ubuntu's full server image, and the first boot's autoremove left what it adds.

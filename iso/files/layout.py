@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Write the storage section of /autoinstall.yaml for the disks the person chooses.
+"""Write the storage section of /autoinstall.yaml for the disks the person chooses,
+and note whether they asked for LinuxIO.
 
 Each chosen disk gets a boot partition (EFI) and a system partition; the
 system partitions form one RAID 1 holding /. The rest of each disk is left
@@ -19,6 +20,7 @@ SPARE = GIB
 ESP_TYPE = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 CONFIG = "/autoinstall.yaml"
 DISK_LIST = "/run/linuxio-disks.txt"
+WANTED = "/run/linuxio-wanted"  # there when the person asked for LinuxIO; late.sh reads it
 
 
 def os_size(environ):
@@ -137,6 +139,36 @@ def choose(taken, skipped, ask):
     return [taken[i] for i in places]
 
 
+def yes_no(answer):
+    """True for yes, False for no or Enter alone, None for anything else."""
+    word = answer.strip().lower()
+    # z: the key marked Y on a German keyboard, since the keyboard is chosen after this.
+    if word in ("y", "yes", "z"):
+        return True
+    return False if word in ("", "n", "no") else None
+
+
+def linuxio_question(wrong=False):
+    """What a person reads when asked whether LinuxIO is installed too."""
+    lines = [""]
+    if wrong:
+        lines += ["That was neither y nor n.", ""]
+    lines += ["LinuxIO installer: install LinuxIO as well?", "",
+              "LinuxIO manages this server from a web browser, on port 8090, for the user",
+              "you make. It is installed from this medium, with no network. Without it",
+              "you get Ubuntu Server alone, and can add LinuxIO later with apt.", "",
+              "Type y and press Enter to install it. Enter alone does not."]
+    return "\n".join(lines) + "\n"
+
+
+def want_linuxio(ask):
+    """Whether the person asked for LinuxIO, asked until the answer is yes or no."""
+    answer = yes_no(ask(linuxio_question()))
+    while answer is None:
+        answer = yes_no(ask(linuxio_question(wrong=True)))
+    return answer
+
+
 def storage(disks, os_bytes):
     """The curtin storage section: per disk a boot partition and a mirror member."""
     config, members = [], []
@@ -249,6 +281,10 @@ def main():
         show(refusal_text(why, skipped))
         sys.exit(f"LinuxIO installer: {why}")
     chosen = choose(taken, skipped, show)
+    if want_linuxio(show):
+        open(WANTED, "w").close()
+    elif os.path.exists(WANTED):
+        os.remove(WANTED)
     show(describe(chosen, [d for d in taken if d not in chosen], skipped))
     with open(CONFIG) as f:
         doc = yaml.safe_load(f)

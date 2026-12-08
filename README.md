@@ -3,8 +3,8 @@
 An installer ISO for a home or small-office server: Ubuntu Server with the
 operating system mirrored on the disks you choose, every disk unless you say
 otherwise, no snaps and no cloud-init. It is the base for
-[LinuxIO](https://github.com/mordilloSan/LinuxIO), which you add afterwards
-with two commands.
+[LinuxIO](https://github.com/mordilloSan/LinuxIO), which the installer puts
+on when you ask it to, or you add afterwards with two commands.
 
 > **The installer erases the disks you choose, whole, and offers every fixed
 > disk in the machine.** Pools, partitions and data on them are lost. It lists
@@ -111,8 +111,8 @@ sudo apt install xorriso
 make iso
 ```
 
-The first run downloads Ubuntu's server ISO (3 GB) and the `make` package
-into `~/.cache/linuxio-iso` and checks each against its SHA-256 in
+The first run downloads Ubuntu's server ISO (3 GB) and the `make` and
+LinuxIO packages into `~/.cache/linuxio-iso` and checks each against its SHA-256 in
 `iso/ubuntu.env`. The result is
 `dist/linuxio-ubuntu-<version>-amd64.iso`. Write it to a USB stick with any
 ISO writer.
@@ -127,15 +127,17 @@ it on; share this repository instead and let people build their own.
 2. Choose the disks that carry the system: type their numbers and press
    Enter, or press Enter alone for every disk. A machine with only two
    usable disks is not asked.
-3. Read the list of what happens to each disk. Press Enter to go on, or
+3. Say whether LinuxIO is installed too: type `y` and press Enter, or press
+   Enter alone for Ubuntu Server without it.
+4. Read the list of what happens to each disk. Press Enter to go on, or
    switch the machine off; nothing has been changed yet.
-4. Choose the keyboard.
-5. Answer "Confirm destructive action". **Continue** erases the disks and
+5. Choose the keyboard.
+6. Answer "Confirm destructive action". **Continue** erases the disks and
    starts the install; **No**, which is selected, goes back.
-6. Enter the host name, your name, a user name and a password, and choose
+7. Enter the host name, your name, a user name and a password, and choose
    whether to install an SSH server (off unless you tick it).
-7. Wait a few minutes, choose **Reboot Now** and remove the stick.
-8. Sign in on the console with the user you made.
+8. Wait a few minutes, choose **Reboot Now** and remove the stick.
+9. Sign in on the console with the user you made.
 
 ## Reinstalling
 
@@ -151,18 +153,20 @@ The new system knows nothing of the pools. Once ZFS is installed again,
 brings one back, with its mount points and properties; add `-f` when it says
 the pool was last used by another system.
 
-## Adding LinuxIO
+## LinuxIO
 
-The installer does not install LinuxIO, but it tells apt where LinuxIO's
-packages are. On the installed machine, with a network connection:
+When you answered `y`, LinuxIO is installed from the ISO, with no network,
+in the version the ISO was built with (`iso/ubuntu.env` names it). Open
+`https://<the machine's address>:8090` and sign in with the user you made.
+
+The installer tells apt where LinuxIO's packages are either way, so on the
+installed machine, with a network connection, this brings LinuxIO up to
+date, or adds it when you answered no:
 
 ```sh
 sudo apt update
 sudo apt install linuxio
 ```
-
-Then open `https://<the machine's address>:8090` and sign in with the user
-you made.
 
 ## Before trusting it: one install on real hardware
 

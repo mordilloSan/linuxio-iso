@@ -21,6 +21,7 @@ ISO="" # the test ISO, as build.sh names it
 INSTALLED=""
 ASKED=""
 LISTED=""
+LINUXIO_KEYS=(KEY_ENTER) # the answer to the installer's question about LinuxIO: no
 UP_SECONDS=0
 
 v() { virsh -c qemu:///system "$@"; }
@@ -195,13 +196,16 @@ boot_installer() { # ISO: fresh firmware, the ISO as the cdrom, power on
 	v start "$D" >/dev/null
 }
 
-# The installer's own two screens. The question of which disks carry the
-# system is answered with the keys given, or with Enter alone; then the list
-# must name every disk by serial. ASKED and LISTED keep what each showed.
+# The installer's own three screens. The question of which disks carry the
+# system is answered with the keys given, or with Enter alone, and the one
+# about LinuxIO with LINUXIO_KEYS; then the list must name every disk by
+# serial. ASKED and LISTED keep what the first and the last showed.
 pass_disk_list() { # [KEY...]
 	wait_screen "which disks carry the system" 600
 	ASKED=$(screen)
 	type_keys "${@:-KEY_ENTER}"
+	wait_screen "install LinuxIO as well" 60
+	type_keys "${LINUXIO_KEYS[@]}"
 	wait_screen "asks once more" 60
 	LISTED=$(screen)
 	for n in 1 2 3 4; do
@@ -361,21 +365,24 @@ case_replace() { # a blank disk in place of one that is gone, made a system disk
 
 # Over four disks that hold a system, each with a partition made after it, as
 # a pool is: the system goes on two of them, and all four partitions stay.
-# Then linuxio-system-disk makes one of the other two a third system disk.
+# LinuxIO is asked for this time. Then linuxio-system-disk makes one of the
+# other two a third system disk.
 case_reinstall() {
 	need_install
 	local r=$here/test/remote more n m
 	remote "$r/keep.sh" make
 	vm_down
 	boot_installer "$ISO"
+	LINUXIO_KEYS=(KEY_Y KEY_ENTER)
 	answer_yes_and_install KEY_1 KEY_SPACE KEY_2 KEY_ENTER
+	LINUXIO_KEYS=(KEY_ENTER)
 	[ "$(shown "$ASKED" "holds a system now")" = 4 ] || fail "the question did not show four disks that hold a system"
 	case $ASKED in *"Enter alone takes 1 2 3 4."*) ;; *) fail "Enter alone was not offered as the four disks that hold a system" ;; esac
 	[ "$(shown "$LISTED" "keeps 1")" = 2 ] && [ "$(shown "$LISTED" "but not its old system")" = 2 ] ||
 		fail "the list did not show two disks keeping a partition and two not chosen"
 	case $LISTED in *"will be ERASED"*) fail "the list says a disk is erased whole" ;; esac
 	vm_up
-	remote "$r/installed.sh" 2
+	remote "$r/installed.sh" 2 linuxio
 	remote "$r/esps.sh" 2
 	remote "$r/keep.sh" check
 	[ "$(run lsblk -lno FSTYPE | grep -c linux_raid_member)" = 2 ] ||
@@ -409,9 +416,11 @@ allocated() { # bytes written to the four disk images
 # The shipped ISO, which has no sign-in: its screens are driven blind, by time,
 # and judged by what reaches the disk images. Enter alone can never erase,
 # since the installer's question starts on No.
-shipped_keys() { # LAST_KEY...: which disks, the disk list, the keyboard screen, then the question
+shipped_keys() { # LAST_KEY...: which disks, LinuxIO, the disk list, the keyboard screen, then the question
 	sleep "${BOOT_WAIT:-150}"
 	type_keys KEY_ENTER # which disks carry the system: all four
+	sleep 10
+	type_keys KEY_ENTER # LinuxIO as well: no
 	sleep 10
 	type_keys KEY_ENTER # the disk list
 	sleep 30

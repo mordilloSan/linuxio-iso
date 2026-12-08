@@ -119,6 +119,30 @@ class Layout(unittest.TestCase):
         self.assertEqual(layout.choose(four[:2], [], ask([])), four[:2])  # two disks: nothing to choose
         self.assertEqual(asked, [])
 
+    def test_yes_no(self):
+        for yes in ("y", "Y", " yes ", "YES", "z"):
+            self.assertIs(layout.yes_no(yes), True, yes)
+        for no in ("", "  ", "n", "No"):
+            self.assertIs(layout.yes_no(no), False, no)  # Enter alone installs nothing more
+        for other in ("1", "yy", "ok", "install"):
+            self.assertIsNone(layout.yes_no(other), other)
+
+    def test_want_linuxio(self):
+        asked = []
+
+        def ask(answers):
+            def one(text):
+                asked.append(text)
+                return answers.pop(0)
+            return one
+
+        self.assertIs(layout.want_linuxio(ask([""])), False)
+        self.assertIn("Enter alone does not", asked[0])
+        self.assertIn("no network", asked[0])
+        del asked[:]
+        self.assertIs(layout.want_linuxio(ask(["maybe", "y"])), True)
+        self.assertEqual(["That was neither" in t for t in asked], [False, True])
+
     def test_storage_keeps_the_partitions_after_the_system(self):
         pool = part(3, 60 * GIB, start=69208064)
         s = layout.storage([disk("/dev/sda"), ours("/dev/sdb", [pool]) | {"keep": [pool]}], 32 * GIB)

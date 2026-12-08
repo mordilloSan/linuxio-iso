@@ -68,8 +68,8 @@ install -m 644 /cdrom/linuxio/linuxio-drop-cloud-init.service "$T/etc/systemd/sy
 in_target systemctl enable linuxio-drop-cloud-init.service
 
 # 9. LinuxIO's package repository is known to apt, from the copy on the ISO,
-# so that adding LinuxIO is `apt update` and `apt install linuxio`. Nothing is
-# installed from it here and the network is not used.
+# so that LinuxIO is updated by apt, or added later with `apt update` and
+# `apt install linuxio`. Nothing is fetched from it here.
 install -m 644 /cdrom/linuxio/linuxio.sources "$T/etc/apt/sources.list.d/linuxio.sources"
 
 # 10. The packages build.sh put on the ISO. linuxio-iso-tools makes GRUB's
@@ -81,5 +81,8 @@ install -m 644 /cdrom/linuxio/linuxio.sources "$T/etc/apt/sources.list.d/linuxio
 # the install here.
 mkdir "$T/tmp/linuxio-debs"
 cp /cdrom/linuxio/debs/*.deb "$T/tmp/linuxio-debs/"
+# LinuxIO itself only when the person asked for it on the installer's own
+# screen (layout.py), from the package on the ISO.
+[ ! -e /run/linuxio-wanted ] || cp /cdrom/linuxio/debs-linuxio/*.deb "$T/tmp/linuxio-debs/"
 in_target sh -c 'dpkg -i /tmp/linuxio-debs/*.deb' || fail "the packages carried on the ISO could not be installed"
 rm -r "$T/tmp/linuxio-debs"

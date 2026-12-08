@@ -1,8 +1,8 @@
 # linuxio-iso Agent Instructions
 
 This repository builds an installer ISO: Ubuntu Server with the OS mirrored on
-the disks the person chooses, every disk unless they say otherwise. It does
-not install LinuxIO.
+the disks the person chooses, every disk unless they say otherwise. It
+installs LinuxIO only when the person asks for it.
 
 ## Rules
 
@@ -14,6 +14,9 @@ not install LinuxIO.
   that carries the installer's layout keeps its partitions after the system's:
   its table is preserved and only its first two partitions are made anew.
   Enter alone never takes a disk whole when another disk holds a system.
+- LinuxIO is installed only when the person answered yes on the installer's
+  own screen, where Enter alone is no, and from the package `iso/build.sh`
+  put on the ISO, pinned in `iso/ubuntu.env`.
 - The install needs nothing from the network. A step that would is refused
   unless what it needs is checked before the erase, in `layout.py`.
 - No user, password or key is baked into the shipped ISO. Only the test build
