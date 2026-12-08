@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+	# The 1.0.0 installer copied these in by hand; its unit would hide this one.
+	rm -f /usr/local/sbin/linuxio-boot-sync /etc/systemd/system/linuxio-boot-sync.service
+	# reenable: the link that copy left is replaced, not kept pointing at it.
+	systemctl reenable linuxio-boot-sync.service >/dev/null
+	# Not in the installer, where no systemd runs.
+	[ ! -d /run/systemd/system ] || systemctl daemon-reload
+fi

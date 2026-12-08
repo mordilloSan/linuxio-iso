@@ -29,3 +29,14 @@ jobs:
         run: make check
       - name: Test behavior
         run: make test
+      # The Release workflow publishes the package under the release's version;
+      # a pull request from a release branch that carries another is refused here.
+      - name: Check the package's version on a release branch
+        if: startsWith(github.head_ref, 'dev/v')
+        env:
+          RELEASE_BRANCH: ${{ github.head_ref }}
+        run: |
+          want=${RELEASE_BRANCH#dev/v}
+          want=${want/-/\~} # v1.2.0-rc.1 is 1.2.0~rc.1, which sorts before 1.2.0
+          have=$(sed -n 's/^Version: //p' package/root/DEBIAN/control)
+          [[ $have == "$want" ]] || { echo "::error::package/root/DEBIAN/control has Version $have, and $RELEASE_BRANCH releases $want"; exit 1; }

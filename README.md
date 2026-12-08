@@ -68,7 +68,8 @@ only in a pool that was given whole disks.
 
 ## Commands on the installed system
 
-Both are in `/usr/local/sbin` and need root.
+Both come from one package, `linuxio-iso-tools`, which the installer puts
+on from the ISO. They are in `/usr/sbin` and need root.
 
 | Command | What it does | When it runs |
 |---|---|---|
@@ -78,9 +79,23 @@ Both are in `/usr/local/sbin` and need root.
 Nothing takes a disk out of the system mirror for good; that is `mdadm`'s
 `--fail`, `--remove` and `--grow --raid-devices`, by hand.
 
+Nothing updates the package by itself either. Each
+[release](https://github.com/mordilloSan/linuxio-iso/releases) of this
+repository carries it; download `linuxio-iso-tools_<version>_all.deb` and
+install it:
+
+```sh
+sudo dpkg -i linuxio-iso-tools_<version>_all.deb
+```
+
+A machine installed from the 1.0.0 ISO has `linuxio-boot-sync` as a loose
+file and no package. The same command puts the package in its place and adds
+`linuxio-system-disk`.
+
 ## Building the ISO
 
-You need `xorriso`, `curl`, `python3` with PyYAML, and about 6 GB of disk.
+You need `xorriso`, `curl`, `dpkg-deb`, `python3` with PyYAML, and about
+6 GB of disk.
 
 ```sh
 sudo apt install xorriso
@@ -165,4 +180,6 @@ result.
 in turn, replaces one and reinstalls over them; read `AGENTS.md` before
 running it, since it needs about 60 GB of free disk space. What the installer does is in `iso/autoinstall.yaml`,
 `iso/files/layout.py` and `iso/files/late.sh`; the comments there say why
-each step is there.
+each step is there. What runs on the installed system afterwards is in
+`package/root`, laid out as that system; `make deb` builds the package from
+it.

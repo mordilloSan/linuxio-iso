@@ -49,14 +49,7 @@ echo 'POLICY action=re-add' >>"$T/etc/mdadm/mdadm.conf"
 # 6. The boot image carries 2 and 5.
 in_target update-initramfs -u -k all
 
-# 7. GRUB's list of boot partitions follows the disks present.
-install -m 755 /cdrom/linuxio/linuxio-boot-sync "$T/usr/local/sbin/linuxio-boot-sync"
-install -m 644 /cdrom/linuxio/linuxio-boot-sync.service "$T/etc/systemd/system/linuxio-boot-sync.service"
-in_target systemctl enable linuxio-boot-sync.service
-# And a disk that replaces one that is gone is made a system disk by one command.
-install -m 755 /cdrom/linuxio/linuxio-system-disk "$T/usr/local/sbin/linuxio-system-disk"
-
-# 8. No snaps, now or later: apt refuses a package that would bring snapd back.
+# 7. No snaps, now or later: apt refuses a package that would bring snapd back.
 in_target apt-get purge -y snapd lxd-installer
 # Nor what serves phones, laptops and other systems on the disks.
 in_target apt-get purge -y usbmuxd upower firmware-sof-signed os-prober xauth
@@ -69,23 +62,23 @@ in_target apt-get purge -y motd-news-config
 in_target pro config set apt_news=false
 printf 'Package: snapd\nPin: release a=*\nPin-Priority: -10\n' >"$T/etc/apt/preferences.d/linuxio-no-snapd.pref"
 
-# 9. apt runs the same check before it installs; added after the apt calls
-# above, so that it does not run inside the installer during them.
-install -m 644 /cdrom/linuxio/90linuxio-boot-sync "$T/etc/apt/apt.conf.d/90linuxio-boot-sync"
-
-# 10. cloud-init makes the first user on the first boot, so it is removed at
+# 8. cloud-init makes the first user on the first boot, so it is removed at
 # the end of that boot, not here.
 install -m 644 /cdrom/linuxio/linuxio-drop-cloud-init.service "$T/etc/systemd/system/linuxio-drop-cloud-init.service"
 in_target systemctl enable linuxio-drop-cloud-init.service
 
-# 11. LinuxIO's package repository is known to apt, from the copy on the ISO,
+# 9. LinuxIO's package repository is known to apt, from the copy on the ISO,
 # so that adding LinuxIO is `apt update` and `apt install linuxio`. Nothing is
 # installed from it here and the network is not used.
 install -m 644 /cdrom/linuxio/linuxio.sources "$T/etc/apt/sources.list.d/linuxio.sources"
 
-# 12. make: neither Ubuntu's server image nor the ISO's package pool has it,
-# so build.sh put its package on the ISO. dpkg, not apt: nothing
-# is fetched, and a dependency the image lacks fails the install here.
+# 10. The packages build.sh put on the ISO. linuxio-iso-tools makes GRUB's
+# list of boot partitions follow the disks present, at boot and before apt
+# installs anything, and makes a disk a system disk; it comes after the apt
+# calls above, so that its apt hook does not run inside the installer during
+# them. make: neither Ubuntu's server image nor the ISO's package pool has it.
+# dpkg, not apt: nothing is fetched, and a dependency the image lacks fails
+# the install here.
 mkdir "$T/tmp/linuxio-debs"
 cp /cdrom/linuxio/debs/*.deb "$T/tmp/linuxio-debs/"
 in_target sh -c 'dpkg -i /tmp/linuxio-debs/*.deb' || fail "the packages carried on the ISO could not be installed"

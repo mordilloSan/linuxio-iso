@@ -66,3 +66,12 @@ not install LinuxIO.
   with a suggested Conventional Commits message.
 - Releases go through `gh release-flow` and its `dev/vX.Y.Z` branches; never
   create a tag or a GitHub Release by hand.
+- A release carries the `linuxio-iso-tools` package, built from `package/`
+  (`make deb`), which is also what `iso/build.sh` puts on the ISO. Its
+  `Version` in `package/root/DEBIAN/control` is the release's, set on the
+  release branch; the Check workflow refuses a `dev/vX.Y.Z` pull request that
+  carries another.
+- What stays on the installed system and runs after the install belongs in
+  that package, under `package/root`, laid out as the installed system; the
+  installer copies no loose program or unit of its own onto it, the one that
+  removes cloud-init at the first boot apart.

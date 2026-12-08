@@ -237,6 +237,11 @@ case_install() {
 	vm_up
 	remote "$here/test/remote/installed.sh"
 	remote "$here/test/remote/esps.sh" 4
+
+	say "  the package installed over what the 1.0.0 installer left, then over itself"
+	ssh_as tester "cat >/tmp/tools.deb" <"$("$here/package/build.sh" "$work" 2>/dev/null)" || fail "could not copy the package to the VM"
+	remote "$here/test/remote/upgrade.sh" /tmp/tools.deb
+	remote "$here/test/remote/installed.sh"
 	INSTALLED=1
 }
 
@@ -281,7 +286,7 @@ case_disks() {
 
 	say "  a rewrite that failed is tried again"
 	run touch /var/lib/linuxio-boot-sync.retry
-	out=$(run /usr/local/sbin/linuxio-boot-sync 2>/dev/null) || fail "linuxio-boot-sync failed"
+	out=$(run /usr/sbin/linuxio-boot-sync 2>/dev/null) || fail "linuxio-boot-sync failed"
 	case $out in *rewrote*) ;; *) fail "linuxio-boot-sync did not try again: $out" ;; esac
 	run test ! -e /var/lib/linuxio-boot-sync.retry || fail "linuxio-boot-sync kept its retry mark after a rewrite"
 
@@ -297,7 +302,7 @@ case_disks() {
 	say "  that disk put back with the power on"
 	put_live "$hot"
 	wait_mirror 4
-	out=$(run /usr/local/sbin/linuxio-boot-sync 2>/dev/null)
+	out=$(run /usr/sbin/linuxio-boot-sync 2>/dev/null)
 	case $out in *rewrote*) ;; *) fail "linuxio-boot-sync did not take the returned disk's boot partition back: $out" ;; esac
 	remote "$r/esps.sh" 4
 
@@ -333,9 +338,9 @@ case_replace() { # a blank disk in place of one that is gone, made a system disk
 	new=$(run lsblk -dnpo PATH,SERIAL | awk -v s="ISO-D$n" '$2==s{print $1}')
 	other=$(run lsblk -dnpo PATH,SERIAL | awk '$2=="ISO-D1"{print $1}')
 	[ -n "$new" ] && [ -n "$other" ] || fail "the blank disk did not appear"
-	! run /usr/local/sbin/linuxio-system-disk --erase "$other" 2>/dev/null ||
+	! run /usr/sbin/linuxio-system-disk --erase "$other" 2>/dev/null ||
 		fail "linuxio-system-disk took a disk the mirror runs on"
-	run /usr/local/sbin/linuxio-system-disk "$new" >/dev/null || fail "linuxio-system-disk failed on the blank disk"
+	run /usr/sbin/linuxio-system-disk "$new" >/dev/null || fail "linuxio-system-disk failed on the blank disk"
 	wait_mirror 4 900 # a whole member is copied, not what changed while a disk was out
 	remote "$r/esps.sh" 4
 
@@ -380,10 +385,10 @@ case_reinstall() {
 	more=$(remote "$r/other-disk.sh") || fail "found no disk the mirror does not run on"
 	n=$(run lsblk -dno SERIAL "$more")
 	n=${n#ISO-D}
-	! run /usr/local/sbin/linuxio-system-disk "$more" 2>/dev/null ||
+	! run /usr/sbin/linuxio-system-disk "$more" 2>/dev/null ||
 		fail "linuxio-system-disk took a disk that holds a partition, without --erase"
 	remote "$r/keep.sh" check
-	run /usr/local/sbin/linuxio-system-disk --erase "$more" >/dev/null || fail "linuxio-system-disk --erase failed"
+	run /usr/sbin/linuxio-system-disk --erase "$more" >/dev/null || fail "linuxio-system-disk --erase failed"
 	wait_mirror 3 900 3
 	remote "$r/esps.sh" 3
 

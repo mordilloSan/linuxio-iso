@@ -42,6 +42,8 @@ trap 'rm -rf "$stage"' EXIT
 cp -R "$here/files" "$stage/linuxio"
 rm -rf "$stage/linuxio/__pycache__"
 mkdir -p "$cache" "$stage/linuxio/debs"
+# This repository's own package, built here; the ISO's name is all this script prints.
+"$root/package/build.sh" "$stage/linuxio/debs" >&2
 while read -r path sum; do
 	[ -n "$path" ] || continue
 	deb=$cache/${path##*/}

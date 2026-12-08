@@ -77,5 +77,5 @@ udevadm trigger --action=change --settle "$part" || true
 # makes it write even when the list is unchanged: a disk in the old one's
 # place can come up under the old one's name.
 touch /var/lib/linuxio-boot-sync.retry
-/usr/local/sbin/linuxio-boot-sync
+/usr/sbin/linuxio-boot-sync
 echo "linuxio-system-disk: $disk is a system disk; the mirror is copying to it, see /proc/mdstat"

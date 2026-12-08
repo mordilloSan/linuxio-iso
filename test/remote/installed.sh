@@ -71,6 +71,8 @@ if ! apt-get update -qq 2>/dev/null || ! apt-cache policy linuxio | grep -q 'Can
 	bad "apt finds no linuxio package through the installed source file (its key changed, or the repository is unreachable)"
 fi
 [ "$(systemctl is-enabled linuxio-boot-sync.service 2>/dev/null)" = enabled ] || bad "linuxio-boot-sync.service is not enabled"
+dpkg-query -W -f='${Status}' linuxio-iso-tools 2>/dev/null | grep -q 'ok installed' || bad "linuxio-iso-tools is not installed"
+grep -q /usr/sbin/linuxio-boot-sync /etc/apt/apt.conf.d/90linuxio-boot-sync || bad "apt does not run linuxio-boot-sync before it installs"
 failed=$(systemctl --failed --no-legend | awk '{print $2}' | tr '\n' ' ')
 [ -z "$failed" ] || bad "failed units: $failed"
 
