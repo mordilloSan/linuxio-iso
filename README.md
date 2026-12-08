@@ -1,17 +1,23 @@
 # linuxio-iso
 
 An installer ISO for a home or small-office server: Ubuntu Server with the
-operating system mirrored on every disk, no snaps and no cloud-init. It is
-the base for [LinuxIO](https://github.com/mordilloSan/LinuxIO), which you add
-afterwards with two commands.
+operating system mirrored on the disks you choose, every disk unless you say
+otherwise, no snaps and no cloud-init. It is the base for
+[LinuxIO](https://github.com/mordilloSan/LinuxIO), which the installer puts
+on when you ask it to, or you add afterwards with two commands.
 
-> **The installer erases every fixed disk in the machine, whole.** Pools,
-> partitions and data on them are lost. It lists each disk first and then asks before
-> it does; USB disks and the install medium are left alone.
+> **The installer erases the disks you choose, whole, and offers every fixed
+> disk in the machine.** Pools, partitions and data on them are lost. It lists
+> each disk first and then asks before it does; USB disks and the install
+> medium are left alone.
+>
+> The exception is a disk this installer laid out before. On a
+> [reinstall](#reinstalling) it gets a new system and keeps the partitions
+> after the system's, so a pool made there is still there afterwards.
 
 ## What you get
 
-Every disk of at least 34 GiB gets the same three parts:
+Every disk you choose, of at least 34 GiB, gets the same three parts:
 
 | Part | Size | Holds |
 |---|---|---|
@@ -20,6 +26,10 @@ Every disk of at least 34 GiB gets the same three parts:
 | The rest | everything else | Nothing; make pools there in LinuxIO's Storage page |
 
 The machine needs UEFI and at least two disks.
+
+A disk you do not choose is not touched and carries no system. With the
+system on two SSDs, say, the hard disks beside them hold only data: nothing
+of the system is written to them, and a pool can be given each one whole.
 
 ## What is on the installed system
 
@@ -46,20 +56,63 @@ as on any Ubuntu Server.
 | Put that disk back | Rebuilds its copy of the system by itself |
 | Boot with only one disk left | Boots |
 | Add a new or blank disk | Nothing; it is yours to use in LinuxIO |
+| Put a blank disk in place of one that is gone, then `sudo linuxio-system-disk /dev/sdX` | Makes it a system disk: a boot partition, a copy of the system and GRUB |
+| The same command while the mirror has all its disks | Makes it one more system disk |
 
-A replacement for a failed disk is not made a system disk automatically.
+A disk you put in is not made a system disk by itself, a replacement
+included: it is yours until you name it.
+
+A pool in the rest of those disks needs its own replacement as well, a
+partition on the new disk and `zpool replace`: ZFS replaces a disk by itself
+only in a pool that was given whole disks.
+
+## Commands on the installed system
+
+Both come from one package, `linuxio-iso-tools`, which the installer puts
+on from the ISO. They are in `/usr/sbin` and need root.
+
+| Command | What it does | When it runs |
+|---|---|---|
+| `linuxio-system-disk [--erase] DISK` | Makes `DISK` a system disk: a boot partition and a system partition the size the other disks have, a copy of the system and GRUB. It fills the place of a disk that is gone, or widens the mirror by one when none is. A disk that holds anything is refused without `--erase`, which erases it whole; a disk in use is refused either way | Only when you run it |
+| `linuxio-boot-sync` | Points GRUB's list of boot partitions at the system disks that are present, and writes GRUB to them when that list changed | By itself, at every boot and before apt installs anything; there is seldom a reason to run it |
+
+Nothing takes a disk out of the system mirror for good; that is `mdadm`'s
+`--fail`, `--remove` and `--grow --raid-devices`, by hand.
+
+Nothing updates the package by itself either. Each
+[release](https://github.com/mordilloSan/linuxio-iso/releases) of this
+repository carries it; download `linuxio-iso-tools_<version>_all.deb` and
+`SHA256SUMS`, check the one against the other and install it:
+
+```sh
+sha256sum -c SHA256SUMS
+sudo dpkg -i linuxio-iso-tools_<version>_all.deb
+```
+
+The sum shows the download is whole. That the file is the one this
+repository's release built is shown by its signed attestation, on any machine
+with GitHub's `gh`:
+
+```sh
+gh attestation verify linuxio-iso-tools_<version>_all.deb --repo mordilloSan/linuxio-iso
+```
+
+A machine installed from the 1.0.0 ISO has `linuxio-boot-sync` as a loose
+file and no package. The same command puts the package in its place and adds
+`linuxio-system-disk`.
 
 ## Building the ISO
 
-You need `xorriso`, `curl`, `python3` with PyYAML, and about 6 GB of disk.
+You need `xorriso`, `curl`, `dpkg-deb`, `python3` with PyYAML, and about
+6 GB of disk.
 
 ```sh
 sudo apt install xorriso
 make iso
 ```
 
-The first run downloads Ubuntu's server ISO (3 GB) and the `make` package
-into `~/.cache/linuxio-iso` and checks each against its SHA-256 in
+The first run downloads Ubuntu's server ISO (3 GB) and the `make` and
+LinuxIO packages into `~/.cache/linuxio-iso` and checks each against its SHA-256 in
 `iso/ubuntu.env`. The result is
 `dist/linuxio-ubuntu-<version>-amd64.iso`. Write it to a USB stick with any
 ISO writer.
@@ -71,28 +124,49 @@ it on; share this repository instead and let people build their own.
 ## Installing
 
 1. Start the machine from the USB stick, in UEFI mode.
-2. Read the list of disks that will be erased. Press Enter to go on, or
+2. Choose the disks that carry the system: type their numbers and press
+   Enter, or press Enter alone for every disk. A machine with only two
+   usable disks is not asked.
+3. Say whether LinuxIO is installed too: type `y` and press Enter, or press
+   Enter alone for Ubuntu Server without it.
+4. Read the list of what happens to each disk. Press Enter to go on, or
    switch the machine off; nothing has been changed yet.
-3. Choose the keyboard.
-4. Answer "Confirm destructive action". **Continue** erases the disks and
+5. Choose the keyboard.
+6. Answer "Confirm destructive action". **Continue** erases the disks and
    starts the install; **No**, which is selected, goes back.
-5. Enter the host name, your name, a user name and a password, and choose
+7. Enter the host name, your name, a user name and a password, and choose
    whether to install an SSH server (off unless you tick it).
-6. Wait a few minutes, choose **Reboot Now** and remove the stick.
-7. Sign in on the console with the user you made.
+8. Wait a few minutes, choose **Reboot Now** and remove the stick.
+9. Sign in on the console with the user you made.
 
-## Adding LinuxIO
+## Reinstalling
 
-The installer does not install LinuxIO, but it tells apt where LinuxIO's
-packages are. On the installed machine, with a network connection:
+Start from the stick again. The disks that hold a system are marked, and
+Enter alone takes those and no other. On each of them the boot and system
+partitions are made anew and every partition after them is kept, which the
+list says before you go on. A disk you do not choose keeps its data but not
+its copy of the old system. When only one disk holds a system, Enter alone
+takes nothing and you type the numbers.
+
+The new system knows nothing of the pools. Once ZFS is installed again,
+`sudo zpool import` lists the pools it finds and `sudo zpool import <name>`
+brings one back, with its mount points and properties; add `-f` when it says
+the pool was last used by another system.
+
+## LinuxIO
+
+When you answered `y`, LinuxIO is installed from the ISO, with no network,
+in the version the ISO was built with (`iso/ubuntu.env` names it). Open
+`https://<the machine's address>:8090` and sign in with the user you made.
+
+The installer tells apt where LinuxIO's packages are either way, so on the
+installed machine, with a network connection, this brings LinuxIO up to
+date, or adds it when you answered no:
 
 ```sh
 sudo apt update
 sudo apt install linuxio
 ```
-
-Then open `https://<the machine's address>:8090` and sign in with the user
-you made.
 
 ## Before trusting it: one install on real hardware
 
@@ -104,7 +178,7 @@ result.
 |---|---|---|
 | Install from the stick | Ends at "Installation complete" | |
 | `sudo efibootmgr` | One `Ubuntu` entry per disk | |
-| `cat /proc/mdstat` | The mirror shows every disk, e.g. `[4/4] [UUUU]` | |
+| `cat /proc/mdstat` | The mirror shows every disk you chose, e.g. `[4/4] [UUUU]` | |
 | Power off, pull one disk, power on | Boots in under a minute | |
 | Power off, put it back, power on | `/proc/mdstat` returns to all disks by itself | |
 | The same two steps with each other disk in turn | The same, whichever disk is out | |
@@ -115,8 +189,10 @@ result.
 ## Working on it
 
 `make check` lints the shell scripts and `make test` runs the unit tests.
-`make test-vm` installs the ISO in a libvirt VM with four disks and pulls
-them in turn; read `AGENTS.md` before running it, since it needs about 60 GB
-of free disk space. What the installer does is in `iso/autoinstall.yaml`,
+`make test-vm` installs the ISO in a libvirt VM with four disks, pulls them
+in turn, replaces one and reinstalls over them; read `AGENTS.md` before
+running it, since it needs about 60 GB of free disk space. What the installer does is in `iso/autoinstall.yaml`,
 `iso/files/layout.py` and `iso/files/late.sh`; the comments there say why
-each step is there.
+each step is there. What runs on the installed system afterwards is in
+`package/root`, laid out as that system; `make deb` builds the package from
+it.

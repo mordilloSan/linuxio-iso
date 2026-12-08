@@ -42,17 +42,34 @@ trap 'rm -rf "$stage"' EXIT
 cp -R "$here/files" "$stage/linuxio"
 rm -rf "$stage/linuxio/__pycache__"
 mkdir -p "$cache" "$stage/linuxio/debs"
-while read -r path sum; do
-	[ -n "$path" ] || continue
-	deb=$cache/${path##*/}
-	if ! echo "$sum  $deb" | sha256sum --check --status 2>/dev/null; then
-		echo "build.sh: downloading $UBUNTU_ARCHIVE/$path" >&2
-		curl -fL --retry 3 -o "$deb.part" "$UBUNTU_ARCHIVE/$path"
+# This repository's own package, built here; the ISO's name is all this script prints.
+"$root/package/build.sh" "$stage/linuxio/debs" >&2
+fetch() { # URL SHA256 DIR: a package into DIR, from the cache when its sum is the one given
+	local deb=$cache/${1##*/}
+	# Not run on a missing file: some sha256sum print that on stdout, where the ISO's name goes.
+	if ! { [ -f "$deb" ] && echo "$2  $deb" | sha256sum --check --status; }; then
+		echo "build.sh: downloading $1" >&2
+		curl -fL --retry 3 -o "$deb.part" "$1"
 		mv "$deb.part" "$deb"
-		echo "$sum  $deb" | sha256sum --check --status || die "$deb does not have the SHA-256 in ubuntu.env"
+		echo "$2  $deb" | sha256sum --check --status || die "$deb does not have the SHA-256 in ubuntu.env"
 	fi
-	cp "$deb" "$stage/linuxio/debs/"
+	cp "$deb" "$3/"
+}
+while read -r path sum; do
+	[ -z "$path" ] || fetch "$UBUNTU_ARCHIVE/$path" "$sum" "$stage/linuxio/debs"
 done <<<"$EXTRA_DEBS"
+# In a folder of its own: late.sh installs it only when the person asked for LinuxIO.
+mkdir "$stage/linuxio/debs-linuxio"
+read -r url sum <<<"$LINUXIO_DEB"
+fetch "$url" "$sum" "$stage/linuxio/debs-linuxio"
+# The image the installer puts on is the second layer over the first.
+for layer in ubuntu-server-minimal ubuntu-server-minimal.ubuntu-server; do
+	xorriso -osirrox on -indev "$src" -extract "/casper/$layer.manifest" "$stage/$layer.manifest" >&2
+done
+for debs in debs debs-linuxio; do
+	"$here/deps.sh" "$stage/linuxio/$debs" "$stage/ubuntu-server-minimal.manifest" "$stage/ubuntu-server-minimal.ubuntu-server.manifest" ||
+		die "a package carried on the ISO could not be installed; nothing was built"
+done
 name=linuxio-${UBUNTU_ISO/-live-server/}
 if [ -n "$key" ]; then
 	name=${name%.iso}-test.iso

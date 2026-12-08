@@ -5,7 +5,7 @@ ConditionPathExists=/usr/lib/grub/grub-multi-install
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/linuxio-boot-sync
+ExecStart=/usr/sbin/linuxio-boot-sync
 
 [Install]
 WantedBy=multi-user.target

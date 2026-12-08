@@ -6,8 +6,12 @@ on:
     branches: ['main']
 
 permissions:
+  # The last two sign the package's attestation: a certificate for this run,
+  # and the attestation's place in the repository.
+  attestations: write
   checks: read
   contents: write
+  id-token: write
   pull-requests: read
 
 jobs:
@@ -29,6 +33,29 @@ jobs:
           checks=$(gh pr checks "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json bucket,workflow)
           jq -e --arg self "$GITHUB_WORKFLOW" '[.[] | select(.workflow != $self)] |
             length > 0 and all(.[]; .bucket == "pass" or .bucket == "skipping")' <<< "$checks"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      # The package an installed system updates with: the release carries it,
+      # only under its own version (v1.2.0-rc.1 is 1.2.0~rc.1), with its sum.
+      - name: Build the package
+        env:
+          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          [[ "$RELEASE_BRANCH" =~ ^dev/v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          deb=$(make -s deb)
+          version=${RELEASE_BRANCH#dev/v}
+          [[ ${deb##*/} == "linuxio-iso-tools_${version/-/\~}_all.deb" ]] ||
+            { echo "::error::built ${deb##*/}, which is not version ${version/-/\~}"; exit 1; }
+          cd dist && sha256sum "${deb##*/}" > SHA256SUMS
+      # Signed proof that this workflow, in this repository, built the file:
+      # `gh attestation verify` checks it. Before the release, so that none is
+      # published without it.
+      - name: Attest the package
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/linuxio-iso-tools_*_all.deb
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,11 +63,10 @@ jobs:
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          [[ "$RELEASE_BRANCH" =~ ^dev/v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
           tag=${RELEASE_BRANCH#dev/}
           release_args=()
           [[ "$tag" == *-* ]] && release_args+=(--prerelease)
           # The release PR body holds the grouped changelog written by open-pr.
           if [[ -n $PR_BODY ]]; then release_args+=(--notes "$PR_BODY"); else release_args+=(--generate-notes); fi
           # Without --title, a release with --notes has no name; name it after its tag.
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --target "$MERGE_SHA" "${release_args[@]}"
+          gh release create "$tag" dist/linuxio-iso-tools_*_all.deb dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$tag" --target "$MERGE_SHA" "${release_args[@]}"

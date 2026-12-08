@@ -1,0 +1,13 @@
+Package: linuxio-iso-tools
+Version: 1.1.0
+Architecture: all
+Maintainer: mordilloSan <mordilloSan@users.noreply.github.com>
+Depends: mdadm, gdisk, dosfstools, grub2-common
+Section: admin
+Priority: optional
+Homepage: https://github.com/mordilloSan/linuxio-iso
+Description: Keeps a system installed from the linuxio-iso installer bootable
+ linuxio-boot-sync matches GRUB's list of boot partitions to the disks of
+ the system mirror that are present, at boot and before apt installs
+ anything. linuxio-system-disk makes a disk a system disk, in place of one
+ that is gone or as one more.
