@@ -56,6 +56,12 @@ while read -r path sum; do
 	fi
 	cp "$deb" "$stage/linuxio/debs/"
 done <<<"$EXTRA_DEBS"
+# The image the installer puts on is the second layer over the first.
+for layer in ubuntu-server-minimal ubuntu-server-minimal.ubuntu-server; do
+	xorriso -osirrox on -indev "$src" -extract "/casper/$layer.manifest" "$stage/$layer.manifest" >&2
+done
+"$here/deps.sh" "$stage/linuxio/debs" "$stage/ubuntu-server-minimal.manifest" "$stage/ubuntu-server-minimal.ubuntu-server.manifest" ||
+	die "a package carried on the ISO could not be installed; nothing was built"
 name=linuxio-${UBUNTU_ISO/-live-server/}
 if [ -n "$key" ]; then
 	name=${name%.iso}-test.iso

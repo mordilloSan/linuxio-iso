@@ -82,10 +82,19 @@ Nothing takes a disk out of the system mirror for good; that is `mdadm`'s
 Nothing updates the package by itself either. Each
 [release](https://github.com/mordilloSan/linuxio-iso/releases) of this
 repository carries it; download `linuxio-iso-tools_<version>_all.deb` and
-install it:
+`SHA256SUMS`, check the one against the other and install it:
 
 ```sh
+sha256sum -c SHA256SUMS
 sudo dpkg -i linuxio-iso-tools_<version>_all.deb
+```
+
+The sum shows the download is whole. That the file is the one this
+repository's release built is shown by its signed attestation, on any machine
+with GitHub's `gh`:
+
+```sh
+gh attestation verify linuxio-iso-tools_<version>_all.deb --repo mordilloSan/linuxio-iso
 ```
 
 A machine installed from the 1.0.0 ISO has `linuxio-boot-sync` as a loose

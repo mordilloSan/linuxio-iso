@@ -70,7 +70,11 @@ not install LinuxIO.
   (`make deb`), which is also what `iso/build.sh` puts on the ISO. Its
   `Version` in `package/root/DEBIAN/control` is the release's, set on the
   release branch; the Check workflow refuses a `dev/vX.Y.Z` pull request that
-  carries another.
+  carries another. The release also carries the package's `SHA256SUMS` and a
+  signed attestation of it; none is published without them.
+- A package carried on the ISO depends only on what Ubuntu's server image
+  holds: `iso/deps.sh` checks that when the ISO is built, since `late.sh`
+  installs it after the erase.
 - What stays on the installed system and runs after the install belongs in
   that package, under `package/root`, laid out as the installed system; the
   installer copies no loose program or unit of its own onto it, the one that
